@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda Pro - Sistema de Agendamento</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #eef4ff;
+      --surface: rgba(255, 255, 255, .76);
+      --surface-strong: rgba(255, 255, 255, .92);
+      --text: #132033;
+      --muted: #607086;
+      --line: rgba(42, 62, 92, .14);
+      --primary: #2563eb;
+      --primary-2: #14b8a6;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --info: #7c3aed;
+      --shadow: 0 18px 50px rgba(33, 52, 83, .14);
+      --shadow-soft: 0 10px 26px rgba(33, 52, 83, .10);
+      --radius: 18px;
+      --radius-sm: 10px;
+      --blur: blur(18px);
+      --grad: linear-gradient(135deg, #2563eb, #14b8a6);
+      --canvas-a: rgba(37, 99, 235, .72);
+      --canvas-b: rgba(20, 184, 166, .58);
+    }
+    [data-theme="dark"] {
+      --bg: #08111f;
+      --surface: rgba(15, 23, 42, .72);
+      --surface-strong: rgba(15, 23, 42, .92);
+      --text: #eef6ff;
+      --muted: #9fb0c6;
+      --line: rgba(226, 232, 240, .13);
+      --primary: #60a5fa;
+      --primary-2: #2dd4bf;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --danger: #fb7185;
+      --info: #a78bfa;
+      --shadow: 0 20px 60px rgba(0, 0, 0, .34);
+      --shadow-soft: 0 12px 30px rgba(0, 0, 0, .22);
+      --canvas-a: rgba(96, 165, 250, .74);
+      --canvas-b: rgba(45, 212, 191, .58);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 15% 12%, rgba(37, 99, 235, .20), transparent 30%),
+        radial-gradient(circle at 82% 8%, rgba(20, 184, 166, .18), transparent 28%),
+        linear-gradient(135deg, var(--bg), var(--bg));
+      color: var(--text);
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+    #bgCanvas { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; }
+    .app { width: min(1640px, 100%); margin: 0 auto; padding: 18px clamp(12px, 2vw, 28px) 38px; }
+    .topbar {
+      position: sticky; top: 12px; z-index: 20;
+      display: grid; grid-template-columns: auto minmax(180px, 1fr) auto; gap: 14px; align-items: center;
+      padding: 12px; border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--surface); backdrop-filter: var(--blur); box-shadow: var(--shadow);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: max-content; }
+    .logo {
+      width: 44px; height: 44px; display: grid; place-items: center;
+      border-radius: 14px; background: var(--grad); color: white; box-shadow: var(--shadow-soft);
+    }
+    .brand h1 { font-size: 1.08rem; letter-spacing: 0; }
+    .brand span { display: block; color: var(--muted); font-size: .78rem; margin-top: 1px; }
+    .search { position: relative; }
+    .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search input { width: 100%; padding-left: 40px; }
+    .actions, .row-actions, .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .clock { text-align: right; color: var(--muted); font-size: .8rem; min-width: 122px; }
+    .clock strong { display: block; color: var(--text); font-size: 1rem; }
+    .btn {
+      min-height: 38px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--surface-strong); color: var(--text); transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .btn svg { width: 17px; height: 17px; flex: 0 0 auto; }
+    .btn:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--primary) 45%, var(--line)); box-shadow: var(--shadow-soft); }
+    .btn:active { transform: translateY(0); }
+    .btn.primary { background: var(--grad); color: white; border-color: transparent; }
+    .btn.danger { color: white; background: linear-gradient(135deg, #ef4444, #be123c); border-color: transparent; }
+    .btn.success { color: white; background: linear-gradient(135deg, #16a34a, #0f766e); border-color: transparent; }
+    .btn.icon { width: 40px; padding: 8px; }
+    input, select, textarea {
+      width: 100%; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--surface-strong); color: var(--text); padding: 10px 12px; outline: none;
+      transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
+    .dashboard { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+    .card, .panel, .modal {
+      border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+      backdrop-filter: var(--blur); box-shadow: var(--shadow);
+    }
+    .metric { padding: 16px; min-height: 126px; overflow: hidden; position: relative; }
+    .metric::after { content: ""; position: absolute; inset: auto -24px -34px auto; width: 100px; height: 100px; border-radius: 50%; background: color-mix(in srgb, var(--tone, var(--primary)) 18%, transparent); }
+    .metric .icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: white; background: var(--tone, var(--primary)); margin-bottom: 12px; }
+    .metric label { color: var(--muted); font-size: .82rem; }
+    .metric strong { display: block; margin-top: 3px; font-size: clamp(1.28rem, 1.8vw, 1.85rem); line-height: 1.1; overflow-wrap: anywhere; }
+    .metric small { color: var(--muted); }
+    .tabs {
+      display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; padding: 6px;
+      border: 1px solid var(--line); border-radius: 16px; background: var(--surface); backdrop-filter: var(--blur);
+    }
+    .tab { border: 0; border-radius: 12px; padding: 10px 13px; background: transparent; color: var(--muted); white-space: nowrap; display: flex; gap: 8px; align-items: center; }
+    .tab.active { color: white; background: var(--grad); box-shadow: var(--shadow-soft); }
+    .section { display: none; animation: rise .28s ease both; }
+    .section.active { display: block; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+    .section-head h2 { font-size: clamp(1.2rem, 2vw, 1.8rem); }
+    .layout { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 14px; }
+    .panel { padding: 16px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { display: block; font-size: .82rem; color: var(--muted); margin: 0 0 6px 2px; }
+    .agenda-list { display: grid; gap: 9px; }
+    .slot {
+      display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; align-items: stretch;
+      border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface-strong) 72%, transparent); overflow: hidden;
+    }
+    .slot-time { display: grid; place-items: center; color: var(--muted); border-right: 1px solid var(--line); font-weight: 700; }
+    .slot-body { min-height: 58px; display: grid; gap: 8px; padding: 8px; }
+    .slot.empty .slot-body { align-content: center; color: var(--muted); font-size: .88rem; }
+    .appointment {
+      border: 1px solid var(--line); border-left: 5px solid var(--status, var(--primary));
+      border-radius: 12px; padding: 10px; background: var(--surface-strong);
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .appointment:hover { transform: translateX(2px); box-shadow: var(--shadow-soft); }
+    .appointment strong, .client-card strong { overflow-wrap: anywhere; }
+    .meta { color: var(--muted); font-size: .84rem; display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; width: max-content; border-radius: 999px; padding: 4px 8px; font-size: .75rem; font-weight: 700; color: var(--badge-text, white); background: var(--badge-bg, var(--primary)); }
+    .calendar-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
+    .calendar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+    .weekday { color: var(--muted); text-align: center; font-weight: 800; font-size: .78rem; padding: 8px 0; }
+    .day {
+      min-height: 92px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-strong);
+      padding: 9px; text-align: left; color: var(--text); transition: transform .18s ease, border-color .18s ease, background .18s ease; position: relative;
+    }
+    .day:hover, .day.selected { transform: translateY(-1px); border-color: var(--primary); }
+    .day.out { opacity: .38; }
+    .day.today { box-shadow: inset 0 0 0 2px var(--primary); }
+    .day.busy { background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 14%, var(--surface-strong)), var(--surface-strong)); }
+    .day span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; font-weight: 800; }
+    .day.today span { background: var(--grad); color: white; }
+    .day em { position: absolute; right: 8px; bottom: 8px; font-style: normal; font-size: .72rem; color: white; background: var(--primary); border-radius: 999px; padding: 3px 7px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 840px; }
+    th, td { padding: 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+    th { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+    tr:hover td { background: color-mix(in srgb, var(--primary) 7%, transparent); }
+    .finance-grid, .charts-grid, .clients-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .money-card, .client-card, .chart-card { padding: 16px; }
+    .money-card span { color: var(--muted); }
+    .money-card strong { display: block; margin-top: 6px; font-size: clamp(1.35rem, 2vw, 2rem); color: var(--success); overflow-wrap: anywhere; }
+    .client-card { display: grid; gap: 10px; }
+    .chart-card canvas { width: 100%; height: 270px; display: block; margin-top: 8px; }
+    .mini-list { display: grid; gap: 8px; max-height: 560px; overflow: auto; padding-right: 2px; }
+    .mini-item { border: 1px solid var(--line); border-radius: 13px; padding: 10px; background: var(--surface-strong); }
+    .modal-layer {
+      position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+      padding: 16px; background: rgba(0, 0, 0, .48); backdrop-filter: blur(8px);
+    }
+    .modal-layer.active { display: flex; }
+    .modal { width: min(720px, 100%); max-height: 92vh; overflow: auto; padding: 18px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .detail { border: 1px solid var(--line); border-radius: 13px; padding: 10px; background: var(--surface-strong); }
+    .detail span { display: block; color: var(--muted); font-size: .78rem; margin-bottom: 2px; }
+    .toast-box { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: grid; gap: 10px; width: min(390px, calc(100vw - 32px)); }
+    .toast {
+      border: 1px solid var(--line); border-left: 5px solid var(--tone, var(--primary)); border-radius: 14px;
+      background: var(--surface-strong); color: var(--text); padding: 12px 14px; box-shadow: var(--shadow);
+      animation: toastIn .25s ease both;
+    }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .hidden { display: none !important; }
+    @media (max-width: 1250px) {
+      .dashboard { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .layout, .calendar-wrap { grid-template-columns: 1fr; }
+      .finance-grid, .charts-grid, .clients-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .topbar { grid-template-columns: 1fr; top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+      .clock { text-align: left; }
+      .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid, .details, .finance-grid, .charts-grid, .clients-grid { grid-template-columns: 1fr; }
+      .calendar-grid { gap: 5px; }
+      .day { min-height: 70px; padding: 7px; }
+      .appointment { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 420px) {
+      .app { padding-inline: 8px; }
+      .dashboard { grid-template-columns: 1fr; }
+      .actions .btn:not(.primary):not(.icon) span { display: none; }
+      .slot { grid-template-columns: 58px minmax(0, 1fr); }
+      .btn { padding-inline: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas" aria-hidden="true"></canvas>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+        <div><h1>Agenda Pro</h1><span>Sistema de agendamento</span></div>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="m21 21-4.3-4.3M10.8 18a7.2 7.2 0 1 1 0-14.4 7.2 7.2 0 0 1 0 14.4Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="globalSearch" type="search" placeholder="Pesquisar nome, telefone, email, servico ou profissional">
+      </label>
+      <div class="actions">
+        <div class="clock"><span id="todayLabel"></span><strong id="timeLabel"></strong></div>
+        <button class="btn primary" data-tab-target="form"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Novo</span></button>
+        <button class="btn" id="exportBtn"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>JSON</span></button>
+        <button class="btn" id="importBtn"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21V9m0 0 4 4m-4-4-4 4M5 3h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Importar</span></button>
+        <button class="btn icon" id="themeBtn" title="Alternar tema"><svg viewBox="0 0 24 24" fill="none"><path d="M21 12.7A8.5 8.5 0 1 1 11.3 3 6.5 6.5 0 0 0 21 12.7Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </header>
+
+    <section class="dashboard" id="dashboard"></section>
+
+    <nav class="tabs" aria-label="Navegacao principal">
+      <button class="tab active" data-tab-target="agenda">Agenda</button>
+      <button class="tab" data-tab-target="calendar">Calendario</button>
+      <button class="tab" data-tab-target="form">Formulario</button>
+      <button class="tab" data-tab-target="history">Historico</button>
+      <button class="tab" data-tab-target="clients">Clientes</button>
+      <button class="tab" data-tab-target="finance">Financeiro</button>
+      <button class="tab" data-tab-target="charts">Graficos</button>
+      <button class="tab" data-tab-target="data">Dados</button>
+    </nav>
+
+    <section class="section active" id="section-agenda">
+      <div class="section-head">
+        <h2>Agenda diaria <span id="agendaDateText"></span></h2>
+        <div class="filters">
+          <button class="btn" data-date-filter="today">Hoje</button>
+          <button class="btn" data-date-filter="tomorrow">Amanha</button>
+          <button class="btn" data-date-filter="week">Semana</button>
+          <button class="btn" data-date-filter="month">Mes</button>
+          <select id="filterStatus"><option value="">Todos status</option></select>
+          <select id="filterProfessional"><option value="">Todos profissionais</option></select>
+          <select id="filterService"><option value="">Todos servicos</option></select>
+        </div>
+      </div>
+      <div class="layout">
+        <aside class="panel">
+          <h3>Resumo do filtro</h3>
+          <div class="mini-list" id="filteredSummary" style="margin-top:12px"></div>
+        </aside>
+        <div class="panel"><div class="agenda-list" id="agendaList"></div></div>
+      </div>
+    </section>
+
+    <section class="section" id="section-calendar">
+      <div class="calendar-wrap">
+        <div class="panel">
+          <div class="calendar-top">
+            <div class="row-actions">
+              <button class="btn icon" id="prevMonth" title="Mes anterior"><svg viewBox="0 0 24 24" fill="none"><path d="m15 18-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+              <button class="btn icon" id="nextMonth" title="Proximo mes"><svg viewBox="0 0 24 24" fill="none"><path d="m9 18 6-6-6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+              <h2 id="calendarTitle"></h2>
+            </div>
+            <div class="row-actions">
+              <input id="calendarYear" type="number" min="1970" max="2100" style="width:110px">
+              <button class="btn" id="todayBtn">Hoje</button>
+            </div>
+          </div>
+          <div class="calendar-grid" id="calendarGrid"></div>
+        </div>
+        <aside class="panel">
+          <h3 id="selectedDayTitle">Dia selecionado</h3>
+          <div class="mini-list" id="dayEvents" style="margin-top:12px"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="section-form">
+      <div class="section-head"><h2 id="formTitle">Novo agendamento</h2></div>
+      <form class="panel" id="appointmentForm" novalidate>
+        <input type="hidden" id="appointmentId">
+        <div class="form-grid">
+          <div class="field"><label>Nome</label><input id="name" required autocomplete="name"></div>
+          <div class="field"><label>Telefone</label><input id="phone" required placeholder="(11) 99999-9999"></div>
+          <div class="field"><label>Email</label><input id="email" required type="email" autocomplete="email"></div>
+          <div class="field"><label>Servico</label><input id="service" required list="serviceList"></div>
+          <div class="field"><label>Profissional</label><input id="professional" required list="professionalList"></div>
+          <div class="field"><label>Data</label><input id="date" required type="date"></div>
+          <div class="field"><label>Hora</label><input id="time" required type="time" min="08:00" max="22:00"></div>
+          <div class="field"><label>Duracao em minutos</label><input id="duration" required type="number" min="15" step="15" value="60"></div>
+          <div class="field"><label>Valor</label><input id="value" required type="number" min="0" step="0.01" value="0"></div>
+          <div class="field"><label>Status</label><select id="status" required></select></div>
+          <div class="field full"><label>Observacoes</label><textarea id="notes" placeholder="Detalhes importantes do atendimento"></textarea></div>
+        </div>
+        <datalist id="serviceList"></datalist>
+        <datalist id="professionalList"></datalist>
+        <div class="row-actions" style="margin-top:14px">
+          <button class="btn primary" type="submit"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4L19 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Salvar</button>
+          <button class="btn" type="button" id="resetFormBtn">Limpar</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="section" id="section-history">
+      <div class="section-head"><h2>Historico</h2><div class="filters"><input id="historySearch" type="search" placeholder="Pesquisar no historico" style="width:min(320px,100%)"><select id="historyStatus"><option value="">Todos status</option></select></div></div>
+      <div class="panel table-wrap"><table><thead><tr><th>Cliente</th><th>Contato</th><th>Servico</th><th>Profissional</th><th>Data</th><th>Valor</th><th>Status</th><th>Acoes</th></tr></thead><tbody id="historyBody"></tbody></table></div>
+    </section>
+
+    <section class="section" id="section-clients">
+      <div class="section-head"><h2>Clientes</h2></div>
+      <div class="clients-grid" id="clientsGrid"></div>
+    </section>
+
+    <section class="section" id="section-finance">
+      <div class="section-head"><h2>Dashboard financeiro</h2></div>
+      <div class="finance-grid" id="financeGrid"></div>
+    </section>
+
+    <section class="section" id="section-charts">
+      <div class="section-head"><h2>Graficos</h2></div>
+      <div class="charts-grid">
+        <div class="panel chart-card"><h3>Receita mensal</h3><canvas id="chartRevenue"></canvas></div>
+        <div class="panel chart-card"><h3>Agendamentos por dia</h3><canvas id="chartDaily"></canvas></div>
+        <div class="panel chart-card"><h3>Servicos mais vendidos</h3><canvas id="chartServices"></canvas></div>
+        <div class="panel chart-card"><h3>Status</h3><canvas id="chartStatus"></canvas></div>
+        <div class="panel chart-card"><h3>Profissionais</h3><canvas id="chartProfessionals"></canvas></div>
+      </div>
+    </section>
+
+    <section class="section" id="section-data">
+      <div class="section-head"><h2>Exportacao e manutencao</h2></div>
+      <div class="panel">
+        <div class="row-actions">
+          <button class="btn primary" id="exportBtn2">Exportar JSON</button>
+          <button class="btn" id="importBtn2">Importar JSON</button>
+          <button class="btn" id="sampleBtn">Restaurar dados de exemplo</button>
+          <button class="btn danger" id="clearBtn">Limpar todos os dados</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-layer" id="modalLayer">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h2 id="modalTitle">Detalhes</h2>
+        <button class="btn icon" id="closeModal" title="Fechar"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+  <div class="toast-box" id="toastBox"></div>
+  <input class="hidden" type="file" id="importFile" accept="application/json,.json">
+
+  <script>
+    "use strict";
+
+    const Utils = {
+      uid: () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+      today: () => Utils.toISO(new Date()),
+      toISO(date) {
+        const d = new Date(date);
+        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+        return d.toISOString().slice(0, 10);
+      },
+      addDays(date, days) {
+        const d = new Date(date + "T00:00:00");
+        d.setDate(d.getDate() + days);
+        return Utils.toISO(d);
+      },
+      money(value) {
+        return Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      },
+      dateLabel(iso) {
+        return new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+      },
+      monthLabel(year, month) {
+        return new Date(year, month, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      },
+      escape(text) {
+        return String(text ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[ch]));
+      },
+      normalize(text) {
+        return String(text ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      },
+      inWeek(iso) {
+        const today = Utils.today();
+        return iso >= today && iso <= Utils.addDays(today, 6);
+      },
+      inMonth(iso) {
+        const d = new Date();
+        return iso.slice(0, 7) === Utils.toISO(d).slice(0, 7);
+      },
+      download(name, text) {
+        const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = name;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }
+    };
+
+    const Icons = {
+      calendar: '<svg viewBox="0 0 24 24" fill="none"><path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      check: '<svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4L19 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      clock: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 6v6l4 2m5-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      cash: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16v10H4V7Zm4 5h.01M16 12h.01M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      user: '<svg viewBox="0 0 24 24" fill="none"><path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      edit: '<svg viewBox="0 0 24 24" fill="none"><path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      copy: '<svg viewBox="0 0 24 24" fill="none"><path d="M8 8h10v12H8V8Zm-4 8V4h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      trash: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5h6v2m-8 0 1 13h8l1-13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+    };
+
+    const Status = {
+      pending: { label: "Pendente", color: "#d97706" },
+      confirmed: { label: "Confirmado", color: "#2563eb" },
+      in_progress: { label: "Em atendimento", color: "#7c3aed" },
+      completed: { label: "Concluido", color: "#16a34a" },
+      cancelled: { label: "Cancelado", color: "#dc2626" }
+    };
+
+    const Storage = {
+      key: "agendaPro.appointments.v1",
+      themeKey: "agendaPro.theme.v1",
+      get() {
+        try { return JSON.parse(localStorage.getItem(this.key)) || []; }
+        catch { return []; }
+      },
+      set(items) { localStorage.setItem(this.key, JSON.stringify(items)); },
+      theme() { return localStorage.getItem(this.themeKey) || "light"; },
+      setTheme(theme) { localStorage.setItem(this.themeKey, theme); }
+    };
+
+    const Toast = {
+      show(message, type = "info") {
+        const colors = { info: "var(--primary)", success: "var(--success)", danger: "var(--danger)", warning: "var(--warning)" };
+        const toast = document.createElement("div");
+        toast.className = "toast";
+        toast.style.setProperty("--tone", colors[type] || colors.info);
+        toast.textContent = message;
+        UI.toastBox.appendChild(toast);
+        setTimeout(() => toast.remove(), 3400);
+      }
+    };
+
+    const Finance = {
+      valid(items = App.items) {
+        return items.filter(item => item.status !== "cancelled");
+      },
+      sum(items) {
+        return this.valid(items).reduce((total, item) => total + Number(item.value || 0), 0);
+      },
+      stats() {
+        const items = App.items;
+        const today = Utils.today();
+        const week = items.filter(item => Utils.inWeek(item.date));
+        const month = items.filter(item => Utils.inMonth(item.date));
+        const withValue = this.valid(items).filter(item => Number(item.value) > 0);
+        return {
+          today: this.sum(items.filter(item => item.date === today)),
+          week: this.sum(week),
+          month: this.sum(month),
+          total: this.sum(items),
+          ticket: withValue.length ? this.sum(withValue) / withValue.length : 0,
+          count: withValue.length
+        };
+      }
+    };
+
+    const Clients = {
+      list() {
+        const map = new Map();
+        App.items.forEach(item => {
+          const key = Utils.normalize(item.phone || item.email || item.name);
+          if (!map.has(key)) map.set(key, { name: item.name, phone: item.phone, email: item.email, count: 0, last: "", total: 0 });
+          const client = map.get(key);
+          client.name = item.name || client.name;
+          client.phone = item.phone || client.phone;
+          client.email = item.email || client.email;
+          client.count += 1;
+          if (item.status !== "cancelled") client.total += Number(item.value || 0);
+          if (!client.last || item.date > client.last) client.last = item.date;
+        });
+        return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+      },
+      remove(phone) {
+        App.items = App.items.filter(item => item.phone !== phone);
+        App.persist("Cliente removido.", "warning");
+      }
+    };
+
+    const Dashboard = {
+      render() {
+        const today = Utils.today();
+        const stats = Finance.stats();
+        const next = App.items
+          .filter(item => item.status !== "cancelled" && (item.date + item.time) >= (today + new Date().toTimeString().slice(0, 5)))
+          .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+        const cards = [
+          ["Agendamentos Hoje", App.items.filter(i => i.date === today).length, "Hoje", Icons.calendar, "#2563eb"],
+          ["Total Agendamentos", App.items.length, "Todos os registros", Icons.calendar, "#0f766e"],
+          ["Confirmados", App.items.filter(i => i.status === "confirmed").length, "Prontos para atender", Icons.check, "#16a34a"],
+          ["Pendentes", App.items.filter(i => i.status === "pending").length, "Aguardando retorno", Icons.clock, "#d97706"],
+          ["Cancelados", App.items.filter(i => i.status === "cancelled").length, "Cancelamentos", Icons.clock, "#dc2626"],
+          ["Receita do Dia", Utils.money(stats.today), "Nao cancelados", Icons.cash, "#059669"],
+          ["Receita do Mes", Utils.money(stats.month), "Nao cancelados", Icons.cash, "#7c3aed"],
+          ["Proximo Atendimento", next ? next.time + " - " + next.name : "--", next ? Utils.dateLabel(next.date) : "Sem proximos", Icons.user, "#0891b2"]
+        ];
+        UI.dashboard.innerHTML = cards.map(card => `
+          <article class="card metric" style="--tone:${card[4]}">
+            <div class="icon">${card[3]}</div><label>${card[0]}</label><strong>${Utils.escape(card[1])}</strong><small>${Utils.escape(card[2])}</small>
+          </article>`).join("");
+      }
+    };
+
+    const Calendar = {
+      year: new Date().getFullYear(),
+      month: new Date().getMonth(),
+      selected: Utils.today(),
+      render() {
+        UI.calendarTitle.textContent = Utils.monthLabel(this.year, this.month);
+        UI.calendarYear.value = this.year;
+        const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"].map(d => `<div class="weekday">${d}</div>`).join("");
+        const first = new Date(this.year, this.month, 1);
+        const start = new Date(this.year, this.month, 1 - first.getDay());
+        const days = [];
+        for (let i = 0; i < 42; i++) {
+          const date = new Date(start);
+          date.setDate(start.getDate() + i);
+          const iso = Utils.toISO(date);
+          const count = App.items.filter(item => item.date === iso).length;
+          days.push(`<button class="day ${date.getMonth() !== this.month ? "out" : ""} ${iso === Utils.today() ? "today" : ""} ${count ? "busy" : ""} ${iso === this.selected ? "selected" : ""}" data-calendar-day="${iso}">
+            <span>${date.getDate()}</span>${count ? `<em>${count}</em>` : ""}
+          </button>`);
+        }
+        UI.calendarGrid.innerHTML = weekdays + days.join("");
+        UI.selectedDayTitle.textContent = Utils.dateLabel(this.selected);
+        const events = App.items.filter(item => item.date === this.selected).sort((a, b) => a.time.localeCompare(b.time));
+        UI.dayEvents.innerHTML = events.length ? events.map(UI.miniItem).join("") : `<div class="mini-item">Nenhum agendamento neste dia.</div>`;
+      }
+    };
+
+    const Charts = {
+      renderAll() {
+        this.bar("chartRevenue", this.monthRevenue(), "Receita");
+        this.bar("chartDaily", this.dailyAppointments(), "Agendamentos");
+        this.bar("chartServices", this.byField("service"), "Servicos");
+        this.pie("chartStatus", this.byStatus());
+        this.bar("chartProfessionals", this.byField("professional"), "Profissionais");
+      },
+      monthRevenue() {
+        const data = {};
+        App.items.forEach(item => {
+          const key = item.date.slice(0, 7);
+          data[key] = (data[key] || 0) + (item.status === "cancelled" ? 0 : Number(item.value || 0));
+        });
+        return Object.entries(data).sort().slice(-8).map(([label, value]) => ({ label, value }));
+      },
+      dailyAppointments() {
+        const data = {};
+        App.filteredItems().forEach(item => { data[item.date.slice(5)] = (data[item.date.slice(5)] || 0) + 1; });
+        return Object.entries(data).sort().slice(-12).map(([label, value]) => ({ label, value }));
+      },
+      byField(field) {
+        const data = {};
+        App.items.forEach(item => { data[item[field]] = (data[item[field]] || 0) + 1; });
+        return Object.entries(data).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, value]) => ({ label, value }));
+      },
+      byStatus() {
+        return Object.entries(Status).map(([key, status]) => ({ label: status.label, value: App.items.filter(item => item.status === key).length, color: status.color })).filter(item => item.value);
+      },
+      setupCanvas(id) {
+        const canvas = document.getElementById(id);
+        const rect = canvas.getBoundingClientRect();
+        const ratio = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+        canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        return { canvas, ctx, width: rect.width, height: rect.height };
+      },
+      bar(id, data, label) {
+        const { ctx, width, height } = this.setupCanvas(id);
+        const max = Math.max(1, ...data.map(d => d.value));
+        const pad = 34;
+        const barW = data.length ? (width - pad * 2) / data.length - 8 : 20;
+        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--muted");
+        ctx.font = "12px Segoe UI";
+        if (!data.length) { ctx.fillText("Sem dados para exibir", pad, height / 2); return; }
+        data.forEach((d, i) => {
+          const x = pad + i * (barW + 8);
+          const h = (height - 76) * (d.value / max);
+          const y = height - 38 - h;
+          const grad = ctx.createLinearGradient(0, y, 0, height);
+          grad.addColorStop(0, getComputedStyle(document.documentElement).getPropertyValue("--primary"));
+          grad.addColorStop(1, getComputedStyle(document.documentElement).getPropertyValue("--primary-2"));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.roundRect(x, y, Math.max(8, barW), h, 8);
+          ctx.fill();
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--text");
+          ctx.fillText(String(Math.round(d.value)), x, y - 6);
+          ctx.save();
+          ctx.translate(x + 4, height - 22);
+          ctx.rotate(-0.45);
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--muted");
+          ctx.fillText(String(d.label).slice(0, 12), 0, 0);
+          ctx.restore();
+        });
+        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--muted");
+        ctx.fillText(label, 8, 16);
+      },
+      pie(id, data) {
+        const { ctx, width, height } = this.setupCanvas(id);
+        const total = data.reduce((sum, item) => sum + item.value, 0);
+        if (!total) { ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--muted"); ctx.fillText("Sem dados para exibir", 34, height / 2); return; }
+        const cx = width * .42, cy = height * .48, radius = Math.min(width, height) * .28;
+        let start = -Math.PI / 2;
+        data.forEach(item => {
+          const end = start + (item.value / total) * Math.PI * 2;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, radius, start, end); ctx.closePath();
+          ctx.fillStyle = item.color; ctx.fill();
+          start = end;
+        });
+        ctx.font = "12px Segoe UI";
+        data.forEach((item, i) => {
+          const y = 34 + i * 24;
+          ctx.fillStyle = item.color; ctx.fillRect(width * .72, y - 10, 12, 12);
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--text");
+          ctx.fillText(`${item.label} (${item.value})`, width * .72 + 18, y);
+        });
+      }
+    };
+
+    const CanvasBg = {
+      particles: [], mouse: { x: 0, y: 0, active: false },
+      init() {
+        this.canvas = document.getElementById("bgCanvas");
+        this.ctx = this.canvas.getContext("2d");
+        this.resize();
+        window.addEventListener("resize", () => this.resize());
+        window.addEventListener("mousemove", e => { this.mouse = { x: e.clientX, y: e.clientY, active: true }; });
+        window.addEventListener("mouseleave", () => { this.mouse.active = false; });
+        requestAnimationFrame(() => this.draw());
+      },
+      resize() {
+        const ratio = window.devicePixelRatio || 1;
+        this.canvas.width = innerWidth * ratio;
+        this.canvas.height = innerHeight * ratio;
+        this.canvas.style.width = innerWidth + "px";
+        this.canvas.style.height = innerHeight + "px";
+        this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const count = Math.min(120, Math.max(42, Math.floor(innerWidth * innerHeight / 18000)));
+        this.particles = Array.from({ length: count }, () => ({
+          x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+          vx: (Math.random() - .5) * .45, vy: (Math.random() - .5) * .45,
+          r: Math.random() * 2 + .7
+        }));
+      },
+      draw() {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, innerWidth, innerHeight);
+        const style = getComputedStyle(document.documentElement);
+        const a = style.getPropertyValue("--canvas-a");
+        const b = style.getPropertyValue("--canvas-b");
+        for (const p of this.particles) {
+          if (this.mouse.active) {
+            const dx = this.mouse.x - p.x, dy = this.mouse.y - p.y, dist = Math.hypot(dx, dy);
+            if (dist < 150) { p.vx -= dx / dist * .015; p.vy -= dy / dist * .015; }
+          }
+          p.x += p.vx; p.y += p.vy; p.vx *= .995; p.vy *= .995;
+          if (p.x < 0 || p.x > innerWidth) p.vx *= -1;
+          if (p.y < 0 || p.y > innerHeight) p.vy *= -1;
+          ctx.beginPath(); ctx.fillStyle = a; ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        for (let i = 0; i < this.particles.length; i++) {
+          for (let j = i + 1; j < this.particles.length; j++) {
+            const p = this.particles[i], q = this.particles[j], d = Math.hypot(p.x - q.x, p.y - q.y);
+            if (d < 115) {
+              ctx.globalAlpha = 1 - d / 115;
+              ctx.strokeStyle = b; ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+              ctx.globalAlpha = 1;
+            }
+          }
+        }
+        requestAnimationFrame(() => this.draw());
+      }
+    };
+
+    const UI = {
+      bind() {
+        Object.assign(this, {
+          dashboard: document.getElementById("dashboard"),
+          toastBox: document.getElementById("toastBox"),
+          agendaList: document.getElementById("agendaList"),
+          filteredSummary: document.getElementById("filteredSummary"),
+          calendarGrid: document.getElementById("calendarGrid"),
+          calendarTitle: document.getElementById("calendarTitle"),
+          calendarYear: document.getElementById("calendarYear"),
+          selectedDayTitle: document.getElementById("selectedDayTitle"),
+          dayEvents: document.getElementById("dayEvents"),
+          form: document.getElementById("appointmentForm"),
+          modalLayer: document.getElementById("modalLayer"),
+          modalBody: document.getElementById("modalBody"),
+          financeGrid: document.getElementById("financeGrid"),
+          clientsGrid: document.getElementById("clientsGrid"),
+          historyBody: document.getElementById("historyBody")
+        });
+      },
+      statusBadge(key) {
+        const status = Status[key] || Status.pending;
+        return `<span class="badge" style="--badge-bg:${status.color}">${status.label}</span>`;
+      },
+      miniItem(item) {
+        return `<div class="mini-item" data-open="${item.id}">
+          <strong>${Utils.escape(item.time)} - ${Utils.escape(item.name)}</strong>
+          <div class="meta"><span>${Utils.escape(item.service)}</span><span>${Utils.money(item.value)}</span>${UI.statusBadge(item.status)}</div>
+        </div>`;
+      },
+      actionButtons(id) {
+        return `<div class="row-actions">
+          <button class="btn icon" title="Editar" data-action="edit" data-id="${id}">${Icons.edit}</button>
+          <button class="btn icon" title="Duplicar" data-action="duplicate" data-id="${id}">${Icons.copy}</button>
+          <button class="btn icon danger" title="Excluir" data-action="delete" data-id="${id}">${Icons.trash}</button>
+        </div>`;
+      },
+      renderAgenda() {
+        const date = App.selectedDate;
+        document.getElementById("agendaDateText").textContent = "- " + Utils.dateLabel(date);
+        const filtered = App.filteredItems();
+        const dayItems = filtered.filter(item => item.date === date).sort((a, b) => a.time.localeCompare(b.time));
+        const slots = [];
+        for (let hour = 8; hour <= 22; hour++) {
+          const hh = String(hour).padStart(2, "0");
+          const items = dayItems.filter(item => Number(item.time.slice(0, 2)) === hour);
+          slots.push(`<div class="slot ${items.length ? "" : "empty"}">
+            <div class="slot-time">${hh}:00</div>
+            <div class="slot-body">${items.length ? items.map(item => `
+              <article class="appointment" style="--status:${Status[item.status].color}" data-open="${item.id}">
+                <div><strong>${Utils.escape(item.name)}</strong><div class="meta"><span>${Utils.escape(item.service)}</span><span>${Utils.escape(item.professional)}</span><span>${Utils.money(item.value)}</span>${UI.statusBadge(item.status)}</div></div>
+                ${UI.actionButtons(item.id)}
+              </article>`).join("") : "Horario disponivel"}</div>
+          </div>`);
+        }
+        this.agendaList.innerHTML = slots.join("");
+        this.filteredSummary.innerHTML = filtered.length ? filtered.slice(0, 30).map(this.miniItem).join("") : `<div class="mini-item">Nenhum agendamento encontrado.</div>`;
+      },
+      renderHistory() {
+        const search = Utils.normalize(document.getElementById("historySearch").value);
+        const status = document.getElementById("historyStatus").value;
+        const rows = App.items
+          .filter(item => !status || item.status === status)
+          .filter(item => !search || Utils.normalize(Object.values(item).join(" ")).includes(search))
+          .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+        this.historyBody.innerHTML = rows.length ? rows.map(item => `<tr>
+          <td><strong>${Utils.escape(item.name)}</strong></td><td>${Utils.escape(item.phone)}<br><small>${Utils.escape(item.email)}</small></td>
+          <td>${Utils.escape(item.service)}</td><td>${Utils.escape(item.professional)}</td><td>${Utils.dateLabel(item.date)} ${Utils.escape(item.time)}</td>
+          <td>${Utils.money(item.value)}</td><td>${UI.statusBadge(item.status)}</td><td>${UI.actionButtons(item.id)}</td>
+        </tr>`).join("") : `<tr><td colspan="8">Nenhum registro encontrado.</td></tr>`;
+      },
+      renderFinance() {
+        const s = Finance.stats();
+        const cards = [
+          ["Receita Hoje", s.today], ["Receita Semana", s.week], ["Receita Mes", s.month],
+          ["Receita Total", s.total], ["Ticket Medio", s.ticket], ["Agendamentos com valor", s.count, false]
+        ];
+        this.financeGrid.innerHTML = cards.map(([label, value, money = true]) => `<article class="panel money-card"><span>${label}</span><strong>${money ? Utils.money(value) : value}</strong></article>`).join("");
+      },
+      renderClients() {
+        const clients = Clients.list();
+        this.clientsGrid.innerHTML = clients.length ? clients.map(client => `<article class="panel client-card">
+          <strong>${Utils.escape(client.name)}</strong>
+          <div class="meta"><span>${Utils.escape(client.phone)}</span><span>${Utils.escape(client.email)}</span></div>
+          <div class="meta"><span>${client.count} agendamento(s)</span><span>Ultimo: ${Utils.dateLabel(client.last)}</span><span>${Utils.money(client.total)}</span></div>
+          <button class="btn danger" data-remove-client="${Utils.escape(client.phone)}">Remover cliente</button>
+        </article>`).join("") : `<div class="panel">Nenhum cliente cadastrado ainda.</div>`;
+      },
+      renderFilters() {
+        const professionals = [...new Set(App.items.map(i => i.professional).filter(Boolean))].sort();
+        const services = [...new Set(App.items.map(i => i.service).filter(Boolean))].sort();
+        const fill = (id, first, list) => {
+          const el = document.getElementById(id);
+          const current = el.value;
+          el.innerHTML = `<option value="">${first}</option>` + list.map(v => `<option value="${Utils.escape(v)}">${Utils.escape(v)}</option>`).join("");
+          el.value = current;
+        };
+        fill("filterProfessional", "Todos profissionais", professionals);
+        fill("filterService", "Todos servicos", services);
+        document.getElementById("serviceList").innerHTML = services.map(v => `<option value="${Utils.escape(v)}"></option>`).join("");
+        document.getElementById("professionalList").innerHTML = professionals.map(v => `<option value="${Utils.escape(v)}"></option>`).join("");
+      },
+      openModal(item) {
+        const detail = (label, value) => `<div class="detail"><span>${label}</span><strong>${Utils.escape(value)}</strong></div>`;
+        this.modalBody.innerHTML = `<div class="details">
+          ${detail("Cliente", item.name)}${detail("Telefone", item.phone)}${detail("Email", item.email)}${detail("Servico", item.service)}
+          ${detail("Profissional", item.professional)}${detail("Data", Utils.dateLabel(item.date))}${detail("Hora", item.time)}${detail("Duracao", item.duration + " min")}
+          ${detail("Valor", Utils.money(item.value))}<div class="detail"><span>Status</span>${UI.statusBadge(item.status)}</div>
+          <div class="detail" style="grid-column:1/-1"><span>Observacoes</span><strong>${Utils.escape(item.notes || "Sem observacoes")}</strong></div>
+        </div>
+        <div class="row-actions" style="margin-top:14px">
+          <button class="btn primary" data-action="edit" data-id="${item.id}">Editar</button>
+          <button class="btn" data-action="duplicate" data-id="${item.id}">Duplicar</button>
+          <button class="btn" data-action="reschedule" data-id="${item.id}">Reagendar</button>
+          <button class="btn success" data-action="confirm" data-id="${item.id}">Confirmar</button>
+          <button class="btn success" data-action="complete" data-id="${item.id}">Concluir</button>
+          <button class="btn" data-action="cancel" data-id="${item.id}">Cancelar</button>
+          <button class="btn danger" data-action="delete" data-id="${item.id}">Excluir</button>
+        </div>`;
+        this.modalLayer.classList.add("active");
+      }
+    };
+
+    const App = {
+      items: [],
+      selectedDate: Utils.today(),
+      dateFilter: "today",
+      init() {
+        UI.bind();
+        document.documentElement.dataset.theme = Storage.theme();
+        const stored = localStorage.getItem(Storage.key);
+        this.items = stored ? Storage.get() : this.sampleData();
+        if (!stored) Storage.set(this.items);
+        this.bindEvents();
+        this.populateStatus();
+        this.render();
+        CanvasBg.init();
+        setInterval(this.clock, 1000);
+        this.clock();
+      },
+      clock() {
+        const now = new Date();
+        document.getElementById("todayLabel").textContent = now.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "short" });
+        document.getElementById("timeLabel").textContent = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      },
+      bindEvents() {
+        document.body.addEventListener("click", e => {
+          const tab = e.target.closest("[data-tab-target]");
+          if (tab) this.switchTab(tab.dataset.tabTarget);
+          const open = e.target.closest("[data-open]");
+          if (open && !e.target.closest("[data-action]")) UI.openModal(this.byId(open.dataset.open));
+          const action = e.target.closest("[data-action]");
+          if (action) this.handleAction(action.dataset.action, action.dataset.id);
+          const day = e.target.closest("[data-calendar-day]");
+          if (day) { Calendar.selected = day.dataset.calendarDay; this.selectedDate = day.dataset.calendarDay; Calendar.render(); UI.renderAgenda(); }
+          const filter = e.target.closest("[data-date-filter]");
+          if (filter) this.setDateFilter(filter.dataset.dateFilter);
+          const removeClient = e.target.closest("[data-remove-client]");
+          if (removeClient && confirm("Remover este cliente e todos os agendamentos dele?")) Clients.remove(removeClient.dataset.removeClient);
+        });
+        document.getElementById("themeBtn").addEventListener("click", () => this.toggleTheme());
+        document.getElementById("prevMonth").addEventListener("click", () => { Calendar.month--; if (Calendar.month < 0) { Calendar.month = 11; Calendar.year--; } Calendar.render(); });
+        document.getElementById("nextMonth").addEventListener("click", () => { Calendar.month++; if (Calendar.month > 11) { Calendar.month = 0; Calendar.year++; } Calendar.render(); });
+        document.getElementById("todayBtn").addEventListener("click", () => { const d = new Date(); Calendar.year = d.getFullYear(); Calendar.month = d.getMonth(); Calendar.selected = Utils.today(); this.selectedDate = Utils.today(); Calendar.render(); UI.renderAgenda(); });
+        UI.calendarYear.addEventListener("change", () => { Calendar.year = Number(UI.calendarYear.value) || new Date().getFullYear(); Calendar.render(); });
+        UI.form.addEventListener("submit", e => { e.preventDefault(); this.saveForm(); });
+        document.getElementById("resetFormBtn").addEventListener("click", () => this.resetForm());
+        document.getElementById("closeModal").addEventListener("click", () => UI.modalLayer.classList.remove("active"));
+        UI.modalLayer.addEventListener("click", e => { if (e.target === UI.modalLayer) UI.modalLayer.classList.remove("active"); });
+        ["globalSearch", "filterStatus", "filterProfessional", "filterService", "historySearch", "historyStatus"].forEach(id => document.getElementById(id).addEventListener("input", () => this.render()));
+        ["exportBtn", "exportBtn2"].forEach(id => document.getElementById(id).addEventListener("click", () => this.exportJson()));
+        ["importBtn", "importBtn2"].forEach(id => document.getElementById(id).addEventListener("click", () => document.getElementById("importFile").click()));
+        document.getElementById("importFile").addEventListener("change", e => this.importJson(e));
+        document.getElementById("sampleBtn").addEventListener("click", () => { if (confirm("Restaurar dados de exemplo? Os dados atuais serao substituidos.")) { this.items = this.sampleData(); this.persist("Dados de exemplo restaurados.", "success"); } });
+        document.getElementById("clearBtn").addEventListener("click", () => { if (confirm("Limpar todos os dados?")) { this.items = []; this.persist("Todos os dados foram removidos.", "warning"); } });
+        window.addEventListener("resize", () => Charts.renderAll());
+      },
+      populateStatus() {
+        const options = Object.entries(Status).map(([key, s]) => `<option value="${key}">${s.label}</option>`).join("");
+        document.getElementById("status").innerHTML = options;
+        document.getElementById("filterStatus").innerHTML = `<option value="">Todos status</option>` + options;
+        document.getElementById("historyStatus").innerHTML = `<option value="">Todos status</option>` + options;
+      },
+      switchTab(name) {
+        document.querySelectorAll(".tab").forEach(btn => btn.classList.toggle("active", btn.dataset.tabTarget === name));
+        document.querySelectorAll(".section").forEach(section => section.classList.toggle("active", section.id === "section-" + name));
+        if (name === "charts") setTimeout(() => Charts.renderAll(), 60);
+      },
+      setDateFilter(filter) {
+        this.dateFilter = filter;
+        if (filter === "today") this.selectedDate = Utils.today();
+        if (filter === "tomorrow") this.selectedDate = Utils.addDays(Utils.today(), 1);
+        document.querySelectorAll("[data-date-filter]").forEach(btn => btn.classList.toggle("primary", btn.dataset.dateFilter === filter));
+        this.render();
+      },
+      byId(id) { return this.items.find(item => item.id === id); },
+      filteredItems() {
+        const query = Utils.normalize(document.getElementById("globalSearch").value);
+        const status = document.getElementById("filterStatus").value;
+        const professional = document.getElementById("filterProfessional").value;
+        const service = document.getElementById("filterService").value;
+        return this.items.filter(item => {
+          const text = Utils.normalize([item.name, item.phone, item.email, item.service, item.professional].join(" "));
+          const dateOk = this.dateFilter === "today" ? item.date === Utils.today()
+            : this.dateFilter === "tomorrow" ? item.date === Utils.addDays(Utils.today(), 1)
+            : this.dateFilter === "week" ? Utils.inWeek(item.date)
+            : this.dateFilter === "month" ? Utils.inMonth(item.date) : true;
+          return (!query || text.includes(query)) && (!status || item.status === status) && (!professional || item.professional === professional) && (!service || item.service === service) && dateOk;
+        });
+      },
+      saveForm() {
+        const fields = ["name", "phone", "email", "service", "professional", "date", "time", "duration", "value", "status"];
+        for (const id of fields) {
+          const el = document.getElementById(id);
+          if (!el.checkValidity() || !String(el.value).trim()) {
+            el.focus();
+            Toast.show("Preencha corretamente todos os campos obrigatorios.", "danger");
+            return;
+          }
+        }
+        const item = {
+          id: document.getElementById("appointmentId").value || Utils.uid(),
+          name: document.getElementById("name").value.trim(),
+          phone: document.getElementById("phone").value.trim(),
+          email: document.getElementById("email").value.trim(),
+          service: document.getElementById("service").value.trim(),
+          professional: document.getElementById("professional").value.trim(),
+          date: document.getElementById("date").value,
+          time: document.getElementById("time").value,
+          duration: Number(document.getElementById("duration").value),
+          value: Number(document.getElementById("value").value),
+          status: document.getElementById("status").value,
+          notes: document.getElementById("notes").value.trim(),
+          updatedAt: new Date().toISOString()
+        };
+        const index = this.items.findIndex(existing => existing.id === item.id);
+        if (index >= 0) this.items[index] = item; else this.items.push(item);
+        this.selectedDate = item.date;
+        Calendar.selected = item.date;
+        this.persist(index >= 0 ? "Agendamento atualizado." : "Agendamento criado.", "success");
+        this.resetForm();
+        this.switchTab("agenda");
+      },
+      resetForm() {
+        UI.form.reset();
+        document.getElementById("appointmentId").value = "";
+        document.getElementById("date").value = this.selectedDate;
+        document.getElementById("duration").value = 60;
+        document.getElementById("value").value = 0;
+        document.getElementById("status").value = "pending";
+        document.getElementById("formTitle").textContent = "Novo agendamento";
+      },
+      fillForm(item, duplicate = false) {
+        document.getElementById("appointmentId").value = duplicate ? "" : item.id;
+        ["name", "phone", "email", "service", "professional", "date", "time", "duration", "value", "status", "notes"].forEach(id => document.getElementById(id).value = item[id] ?? "");
+        document.getElementById("formTitle").textContent = duplicate ? "Duplicar agendamento" : "Editar agendamento";
+        UI.modalLayer.classList.remove("active");
+        this.switchTab("form");
+      },
+      handleAction(action, id) {
+        const item = this.byId(id);
+        if (!item) return;
+        if (action === "edit" || action === "reschedule") this.fillForm(item);
+        if (action === "duplicate") this.fillForm({ ...item, date: Utils.today(), status: "pending" }, true);
+        if (action === "delete" && confirm("Excluir este agendamento?")) {
+          this.items = this.items.filter(existing => existing.id !== id);
+          UI.modalLayer.classList.remove("active");
+          this.persist("Agendamento excluido.", "warning");
+        }
+        const transitions = { cancel: "cancelled", confirm: "confirmed", complete: "completed" };
+        if (transitions[action]) {
+          item.status = transitions[action];
+          item.updatedAt = new Date().toISOString();
+          UI.modalLayer.classList.remove("active");
+          this.persist(action === "cancel" ? "Agendamento cancelado." : action === "confirm" ? "Agendamento confirmado." : "Agendamento concluido.", "success");
+        }
+      },
+      exportJson() {
+        Utils.download("agenda-pro-dados.json", JSON.stringify({ exportedAt: new Date().toISOString(), appointments: this.items }, null, 2));
+        Toast.show("Dados exportados.", "success");
+      },
+      importJson(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            const appointments = Array.isArray(data) ? data : data.appointments;
+            if (!Array.isArray(appointments)) throw new Error("Formato invalido");
+            this.items = appointments.map(item => ({ ...item, id: item.id || Utils.uid() }));
+            this.persist("Dados importados.", "success");
+          } catch {
+            Toast.show("Arquivo JSON invalido.", "danger");
+          }
+          event.target.value = "";
+        };
+        reader.readAsText(file);
+      },
+      toggleTheme() {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        Storage.setTheme(next);
+        Charts.renderAll();
+        Toast.show("Tema salvo automaticamente.", "success");
+      },
+      persist(message, type) {
+        Storage.set(this.items);
+        this.render();
+        Toast.show(message, type);
+      },
+      render() {
+        UI.renderFilters();
+        Dashboard.render();
+        UI.renderAgenda();
+        Calendar.render();
+        UI.renderHistory();
+        UI.renderFinance();
+        UI.renderClients();
+        Charts.renderAll();
+        this.resetDefaultsOnly();
+      },
+      resetDefaultsOnly() {
+        if (!document.getElementById("date").value) document.getElementById("date").value = this.selectedDate;
+        if (!document.getElementById("status").value) document.getElementById("status").value = "pending";
+      },
+      sampleData() {
+        const today = Utils.today();
+        const tomorrow = Utils.addDays(today, 1);
+        const last = Utils.addDays(today, -5);
+        return [
+          { id: Utils.uid(), name: "Marina Costa", phone: "(11) 98888-1001", email: "marina@email.com", service: "Consultoria", professional: "Ana Oliveira", date: today, time: "09:00", duration: 60, value: 180, status: "confirmed", notes: "Primeira avaliacao." },
+          { id: Utils.uid(), name: "Rafael Lima", phone: "(11) 97777-2002", email: "rafael@email.com", service: "Retorno", professional: "Carlos Silva", date: today, time: "14:30", duration: 45, value: 120, status: "pending", notes: "Confirmar documentos." },
+          { id: Utils.uid(), name: "Beatriz Alves", phone: "(11) 96666-3003", email: "bia@email.com", service: "Planejamento", professional: "Juliana Costa", date: tomorrow, time: "10:00", duration: 90, value: 260, status: "confirmed", notes: "Atendimento online." },
+          { id: Utils.uid(), name: "Thiago Martins", phone: "(11) 95555-4004", email: "thiago@email.com", service: "Consultoria", professional: "Ana Oliveira", date: Utils.addDays(today, 3), time: "16:00", duration: 60, value: 180, status: "pending", notes: "" },
+          { id: Utils.uid(), name: "Camila Rocha", phone: "(11) 94444-5005", email: "camila@email.com", service: "Mentoria", professional: "Marcos Santos", date: last, time: "11:00", duration: 120, value: 420, status: "completed", notes: "Cliente recorrente." },
+          { id: Utils.uid(), name: "Lucas Pereira", phone: "(11) 93333-6006", email: "lucas@email.com", service: "Retorno", professional: "Carlos Silva", date: Utils.addDays(today, -12), time: "15:00", duration: 45, value: 120, status: "cancelled", notes: "Cancelado pelo cliente." }
+        ];
+      }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => App.init());
+  </script>
+</body>
+</html>
